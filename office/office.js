@@ -10,6 +10,10 @@
   var SYNC_TABLE = 'fb_sync';
   var MY_ROW = 'office_map_eunjin';
 
+  /* 2028 유학 비교 시트 (2026-11-28 생성) */
+  var SHEET_URL = 'https://docs.google.com/spreadsheets/d/1naVAmd4Mo9cI-tocka9mF7tSwp6pBAUsbojux2yLHOk/edit';
+  var SHEET_LINK = { label: '📊 2028 유학 비교 시트', url: SHEET_URL };
+
   /* ================= 기본 데이터 ================= */
   var DEFAULTS = {
     v: 1, kind: 'office_map', owner: 'eunjin', rev: 0, updatedAt: 0, touched: false,
@@ -28,7 +32,7 @@
           { id: 'st8', text: '남편 공유용 3개국 비교표 전달', done: true }
         ],
         memo: '2028년 1월 출국·2029년 12월 복귀라면 2년치 학비로 맞는 곳은 호주·뉴질랜드뿐.\n몰타·키프로스는 9월 학기라 중도 입·퇴교 정산이 확인되지 않아 3년치 위험.\n조건: 연 1억~1.2억 · 두 딸 한 캠퍼스 · 영하 없음 · 금연 숙소.',
-        links: []
+        links: [{ label: SHEET_LINK.label, url: SHEET_LINK.url }]
       },
       {
         id: 'travel', emoji: '✈️', title: '여행 & @gotravel_log', room: '여행 스튜디오', accent: '#C08A5B',
@@ -86,6 +90,7 @@
 
   /* ================= 상태 ================= */
   var D = load();
+  persist();
   var cloud = { state: 'wait', last: 0, msg: '' };
   var sb = null, pushTimer = null, applyingRemote = false, booted = false;
   var SHEET_PART = null, CURRENT_TAB = 'office', MEMO_PART = (D.parts[0] || {}).id || null;
@@ -108,6 +113,9 @@
     d.rev = Number(d.rev) || 0;
     d.updatedAt = Number(d.updatedAt) || 0;
     d.touched = !!d.touched;
+    /* 저장된 기록(localStorage·클라우드)에 이미 유학 파트가 있으면 시트 바로가기를 1회만 넣는다.
+       한 번 넣은 뒤에는 사용자가 지우면 다시 살리지 않는다(sheetLinkV). */
+    d.sheetLinkV = Number(d.sheetLinkV) || 0;
     d.parts = d.parts.map(function (p, i) {
       var q = {
         id: p.id || ('p' + i + uid()),
@@ -126,6 +134,15 @@
       };
       return q;
     });
+    if (d.sheetLinkV < 1) {
+      d.parts.some(function (p) {
+        if (p.id !== 'study') return false;
+        var has = p.links.some(function (l) { return l.url === SHEET_URL; });
+        if (!has) p.links.unshift({ label: SHEET_LINK.label, url: SHEET_LINK.url });
+        return true;
+      });
+      d.sheetLinkV = 1;
+    }
     return d;
   }
 
